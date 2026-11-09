@@ -2,10 +2,10 @@
 
 Voice chat for World of Warcraft on Linux, through your own Whisper server. Press a channel key and speak: the words are typed into WoW's chat in that channel and sent. Built for a Steam Controller on Bazzite's game mode (gamescope) and for WoW under Hyprland, and runs as a systemd user service.
 
-Keys are combos (a key with exact modifiers, like Ctrl+Shift+F3), because Steam Input's keyboard stops at F12 and WoW must not have them bound. A combo matches only with exactly its modifiers held (left or right hand), so Ctrl+Shift+F3 never fires on a plain F3.
+The defaults are single keys Steam Input's keyboard offers and that WoW is told to ignore. A key can also be a combo with modifiers (like Ctrl+Shift+F3). Either matches only with exactly its modifiers held (left or right hand), so Shift+End never fires on End.
 
-- **Channel keys** (Ctrl+Shift+F2 to F6 by default): tap one and it records until you pause, or press it again to stop sooner. Hold one and it records until you let go. Then it presses Enter to open chat, types the channel's prefix and your words, and presses Enter.
-- **Listen key** (Ctrl+Shift+F1 by default): hold it and it starts recording with no channel chosen yet. The channel key that comes next picks the channel, even if it arrives just after you let go. That is made for a Steam Input radial menu: a long press of Select sends the listen combo and turns the gyro into the channel wheel, and letting go fires the slice's channel combo. Letting go with no slice picked sends to the channel WoW last used.
+- **Channel keys** (Insert, Delete, End, Page Down and Page Up by default): tap one and it records until you pause, or press it again to stop sooner. Hold one and it records until you let go. Then it presses Enter to open chat, types the channel's prefix and your words, and presses Enter.
+- **Listen key** (Home by default): hold it and it starts recording with no channel chosen yet. The channel key that comes next picks the channel, even if it arrives just after you let go. That is made for a Steam Input radial menu: a long press of Select sends Home and turns the gyro into the channel wheel, and letting go fires the slice's channel key. Letting go with no slice picked sends to the channel WoW last used.
 - A short sound plays when it starts listening, when it sends, and when it heard nothing or the server failed (freedesktop sounds through `pw-play`).
 - Speech goes to any OpenAI-compatible `/v1/audio/transcriptions` endpoint. Quiet recordings are raised before sending; a recording with no speech, or Whisper's "thank you" filler, sends nothing.
 - Text is typed as US-layout key presses on a virtual kernel keyboard (`/dev/uinput`), so it reaches games under gamescope and Wine. Characters with no US key (accents) are left out; curly quotes and dashes become plain ones.
@@ -14,14 +14,14 @@ Recording, pause detection, the Whisper client, key listening and the virtual ke
 
 ## Default keys
 
-| Combo | Does |
+| Key | Does |
 | --- | --- |
-| Ctrl+Shift+F1 | listen: record now, channel picked by the next combo |
-| Ctrl+Shift+F2 | `/s` say |
-| Ctrl+Shift+F3 | `/p` party |
-| Ctrl+Shift+F4 | `/g` guild |
-| Ctrl+Shift+F5 | `/r` reply to the last whisper |
-| Ctrl+Shift+F6 | the channel WoW last used |
+| Home | listen: record now, channel picked by the next key |
+| Insert | `/s` say |
+| Delete | `/p` party |
+| End | `/g` guild |
+| Page Down | `/r` reply to the last whisper |
+| Page Up | the channel WoW last used |
 
 ## Commands
 
@@ -41,11 +41,8 @@ Recording, pause detection, the Whisper client, key listening and the virtual ke
   "microphone": null,
   "pause_seconds": 1.0,
   "voice_level": 150,
-  "listen_key": "ctrl+shift+F1",
-  "channels": {
-    "ctrl+shift+F2": "/s", "ctrl+shift+F3": "/p", "ctrl+shift+F4": "/g",
-    "ctrl+shift+F5": "/r", "ctrl+shift+F6": ""
-  },
+  "listen_key": "HOME",
+  "channels": { "INSERT": "/s", "DELETE": "/p", "END": "/g", "PAGEDOWN": "/r", "PAGEUP": "" },
   "keys_from": "devices",
   "x_display": ":0",
   "sounds": "/usr/share/sounds/freedesktop/stereo"
@@ -54,7 +51,7 @@ Recording, pause detection, the Whisper client, key listening and the virtual ke
 
 - `keys_from`: `devices` reads the keys from the kernel's input devices (Hyprland). `x` reads them from the X display named by `x_display`, which is where Steam Input's keys arrive in gamescope's game mode. Reading keys never takes them away from the game.
 - `microphone`: a PipeWire node name for `pw-record --target`; the default source when left out.
-- `listen_key` and the `channels` keys are combos: modifiers (`ctrl`, `shift`, `alt`, `super`) then one key, joined by `+`. Key names are the kernel's without `KEY_` (F1, KP1, PAUSE). `listen_key: null` turns the listen key off.
+- `listen_key` and the `channels` keys are a key, optionally after modifiers (`ctrl`, `shift`, `alt`, `super`) joined by `+`. Key names are the kernel's without `KEY_`, in any case (HOME, PAGEDOWN, F1, ctrl+shift+F3). `listen_key: null` turns the listen key off.
 
 ## Install
 

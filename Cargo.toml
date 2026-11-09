@@ -1,6 +1,6 @@
 [package]
 name = "sth-wow-chat"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Voice chat for World of Warcraft: press a channel key, speak, and the words are typed into chat and sent, through your own Whisper server"
 license = "MIT"

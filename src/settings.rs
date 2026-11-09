@@ -35,16 +35,10 @@ impl Default for Settings {
             microphone: None,
             pause_seconds: 1.0,
             voice_level: 150.0,
-            listen_key: Some("ctrl+shift+F1".into()),
+            listen_key: Some("HOME".into()),
             channels: BTreeMap::from(
-                [
-                    ("ctrl+shift+F2", "/s"),
-                    ("ctrl+shift+F3", "/p"),
-                    ("ctrl+shift+F4", "/g"),
-                    ("ctrl+shift+F5", "/r"),
-                    ("ctrl+shift+F6", ""),
-                ]
-                .map(|(key, prefix)| (key.to_string(), prefix.to_string())),
+                [("INSERT", "/s"), ("DELETE", "/p"), ("END", "/g"), ("PAGEDOWN", "/r"), ("PAGEUP", "")]
+                    .map(|(key, prefix)| (key.to_string(), prefix.to_string())),
             ),
             keys_from: KeysFrom::Devices,
             x_display: ":0".into(),
@@ -85,14 +79,22 @@ mod tests {
     use super::*;
     use crate::combos::{Modifier, combo};
     use evdev::KeyCode;
+    use std::collections::BTreeSet;
 
     #[test]
-    fn the_defaults_are_ctrl_shift_function_keys_steam_can_send() {
+    fn the_defaults_are_single_keys_on_steams_keyboard() {
         let keys = Settings::default().keys().unwrap();
-        assert_eq!(keys.bindings[0], (combo("ctrl+shift+F1").unwrap(), Key::Listen));
-        assert!(keys.bindings.contains(&(combo("ctrl+shift+F3").unwrap(), Key::Channel("/p".into()))));
+        assert_eq!(keys.bindings[0], (combo("HOME").unwrap(), Key::Listen));
+        assert!(keys.bindings.contains(&(combo("DELETE").unwrap(), Key::Channel("/p".into()))));
         assert_eq!(keys.bindings.len(), 6);
-        assert!(keys.bindings.iter().all(|(combo, _)| combo.modifiers.contains(&Modifier::Shift)));
+        assert!(keys.bindings.iter().all(|(combo, _)| combo.modifiers.is_empty()));
+    }
+
+    #[test]
+    fn combos_still_work_when_set() {
+        let settings = Settings::parse(r#"{"listen_key":"ctrl+shift+F1"}"#, Path::new("s.json")).unwrap();
+        let listen = &settings.keys().unwrap().bindings[0].0;
+        assert_eq!(listen.modifiers, BTreeSet::from([Modifier::Ctrl, Modifier::Shift]));
     }
 
     #[test]

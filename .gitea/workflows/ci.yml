@@ -8,7 +8,7 @@ on:
 
 jobs:
   check:
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: homelab
     container: rust:1
     env:
       CARGO_BUILD_JOBS: "2"

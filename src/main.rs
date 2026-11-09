@@ -1,19 +1,21 @@
 mod capture;
 mod chat;
+mod combos;
 mod settings;
 mod xkeys;
 
 use capture::Capture;
 use chat::{Command, Input, Key, Phase, Sound};
+use combos::{Keys, Pressed};
 use evdev::KeyCode;
-use settings::{Keys, KeysFrom, Settings};
+use settings::{KeysFrom, Settings};
 use std::path::{Path, PathBuf};
 use std::process::{Command as Process, ExitCode, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use sth_voice::devices::{self, Heard};
-use sth_voice::keys::{KeyEvent, KeyState};
+use sth_voice::keys::KeyEvent;
 use sth_voice::listening::Tuning;
 use sth_voice::recorder::PipeWire;
 use sth_voice::transcription::{Transcriber, Whisper};
@@ -58,22 +60,6 @@ fn whisper(settings: &Settings) -> Whisper {
     Whisper { endpoint: settings.endpoint.clone(), model: settings.model.clone() }
 }
 
-fn key_of(keys: &Keys, code: u16) -> Option<Key> {
-    if keys.listen == Some(code) {
-        return Some(Key::Listen);
-    }
-    keys.channels.get(&code).map(|prefix| Key::Channel(prefix.clone()))
-}
-
-fn input_of(keys: &Keys, event: KeyEvent) -> Option<Input> {
-    let key = key_of(keys, event.code)?;
-    match event.state {
-        KeyState::Down => Some(Input::Down { key, at: event.at }),
-        KeyState::Up => Some(Input::Up { key, at: event.at }),
-        KeyState::Repeat => None,
-    }
-}
-
 fn hear_keys(settings: &Settings, keys: Keys, inbox: Sender<Input>) {
     let (heard, events) = channel::<KeyEvent>();
     match settings.keys_from {
@@ -83,7 +69,12 @@ fn hear_keys(settings: &Settings, keys: Keys, inbox: Sender<Input>) {
     std::thread::spawn(move || {
         events
             .iter()
-            .filter_map(|event| input_of(&keys, event))
+            .scan(Pressed::default(), |pressed, event| {
+                let (next, input) = combos::step(&keys, std::mem::take(pressed), event);
+                *pressed = next;
+                Some(input)
+            })
+            .flatten()
             .take_while(|input| inbox.send(input.clone()).is_ok())
             .for_each(drop)
     });
@@ -187,19 +178,12 @@ fn serve(settings: Settings) -> Result<(), String> {
         sounds: settings.sounds.clone(),
         inbox: sender,
     };
-    eprintln!("Ready: {} channel keys{}", ports.keys.channels.len(), listen_note(&ports.keys));
+    eprintln!("Ready: listening for {} key combos", ports.keys.bindings.len());
     inbox.iter().fold((Phase::Idle, None), |(phase, recording), input| {
         let (next, commands) = chat::step(phase, input);
         (next, commands.into_iter().fold(recording, |recording, command| run(command, recording, &ports)))
     });
     Ok(())
-}
-
-fn listen_note(keys: &Keys) -> &'static str {
-    match keys.listen {
-        Some(_) => " and a listen key",
-        None => "",
-    }
 }
 
 fn show_keys(settings: Settings) -> Result<(), String> {
@@ -208,21 +192,33 @@ fn show_keys(settings: Settings) -> Result<(), String> {
     let (devices_heard, device_events) = channel::<KeyEvent>();
     xkeys::listen(settings.x_display.clone(), keys.codes(), x_heard);
     from_devices(keys.codes(), devices_heard);
-    println!("Press the keys (Ctrl+C to stop). Each line says where the key arrived and what it means.");
+    println!("Press the keys (Ctrl+C to stop). Each line says where the key arrived, and what a matched combo means.");
     let x_keys = keys.clone();
-    std::thread::spawn(move || x_events.iter().for_each(|event| print_key("X display", &x_keys, event)));
-    device_events.iter().for_each(|event| print_key("input device", &keys, event));
+    std::thread::spawn(move || print_keys("X display", &x_keys, x_events));
+    print_keys("input device", &keys, device_events);
     Ok(())
 }
 
-fn print_key(source: &str, keys: &Keys, event: KeyEvent) {
-    let meaning = match key_of(keys, event.code) {
-        Some(Key::Listen) => "listen".to_string(),
-        Some(Key::Channel(prefix)) if prefix.is_empty() => "channel: the last one used".to_string(),
-        Some(Key::Channel(prefix)) => format!("channel {prefix}"),
-        None => "not used".to_string(),
+fn print_keys(source: &str, keys: &Keys, events: std::sync::mpsc::Receiver<KeyEvent>) {
+    events.iter().fold(Pressed::default(), |pressed, event| {
+        let (next, input) = combos::step(keys, pressed, event);
+        println!("{source}: {:?} {:?}{}", KeyCode::new(event.code), event.state, meaning(input));
+        next
+    });
+}
+
+fn meaning(input: Option<Input>) -> String {
+    let (key, verb) = match input {
+        Some(Input::Down { key, .. }) => (key, "pressed"),
+        Some(Input::Up { key, .. }) => (key, "let go"),
+        _ => return String::new(),
     };
-    println!("{source}: {:?} {:?} ({meaning})", KeyCode::new(event.code), event.state);
+    let what = match key {
+        Key::Listen => "listen".to_string(),
+        Key::Channel(prefix) if prefix.is_empty() => "channel: the last one used".to_string(),
+        Key::Channel(prefix) => format!("channel {prefix}"),
+    };
+    format!("  => {what} {verb}")
 }
 
 fn test(settings: &Settings) -> Result<(), String> {

@@ -1,0 +1,21 @@
+[package]
+name = "sth-wow-chat"
+version = "0.1.0"
+edition = "2024"
+description = "Voice chat for World of Warcraft: press a channel key, speak, and the words are typed into chat and sent, through your own Whisper server"
+license = "MIT"
+publish = false
+
+[dependencies]
+sth-voice = { git = "https://github.com/SeeThruHead/sth-dictate", rev = "bbeb748c36563d37134523f6488ec380a6a44eef" }
+evdev = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+x11rb = { version = "0.13", features = ["xinput"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

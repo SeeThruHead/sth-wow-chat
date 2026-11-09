@@ -1,0 +1,12 @@
+[Unit]
+Description=STH WoW Chat: voice chat for World of Warcraft through your own Whisper server
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/sth-wow-chat serve
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target
